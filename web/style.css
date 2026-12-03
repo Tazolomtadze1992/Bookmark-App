@@ -482,3 +482,6 @@ html{scrollbar-gutter:stable}
 .folder-pill-input::placeholder{color:var(--muted);opacity:1}
 @media(pointer:coarse){.folder-pill-form{height:44px}.folder-pill-input{height:44px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){.card-menu-button,.card-menu-button::before{transition:none}}
+/* Like search, these fields show focus by appearing with a caret; no extra ring. */
+.folder-pill-input:focus-visible,.card-menu-new input:focus-visible,.qs-new input:focus-visible{outline:none}
+@media(prefers-contrast:more){.folder-pill-input:focus-visible,.card-menu-new input:focus-visible,.qs-new input:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}}
