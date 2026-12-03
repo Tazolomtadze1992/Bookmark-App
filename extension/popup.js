@@ -27,6 +27,8 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')window.close();});
 window.addEventListener('message',e=>{
   if(e.source!==frame.contentWindow||e.origin!==libraryOrigin)return;
   const m=e.data||{};
+  // The title is never shown in a popup; it reports the connection state for checks.
+  if(m.type==='qs-ready')document.title=`Reference Library · ${m.signedIn?'signed in':'signed out'}`;
   if(m.type==='qs-ready'&&!usingFallback){if(!ready){ready=true;fallback.hidden=true;frame.hidden=false;frame.focus();sync();}}
   if(m.type==='qs-height'&&Number.isFinite(m.height))frame.style.height=`${Math.min(560,Math.max(48,m.height))}px`;
   if(m.type==='qs-close')window.close();
