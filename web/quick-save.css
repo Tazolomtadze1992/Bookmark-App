@@ -1,0 +1,35 @@
+/* The extension popup's content. Shares the library's tokens and theme. */
+html{scrollbar-gutter:auto;background:var(--canvas)}
+body.quick-save{margin:0;padding:14px;width:100%;min-width:0;background:var(--canvas);color:var(--ink);font-size:13px;line-height:1.4;overflow:hidden}
+.qs-head{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.qs-icon{position:relative;flex:none;width:20px;height:20px;margin-top:1px;border-radius:50%;background:var(--category-bg)}
+.qs-icon::after{content:'';position:absolute;inset:4px;background:currentColor;mask:url('/icons/check.svg') center/contain no-repeat;opacity:0;transition:opacity 150ms ease}
+.qs-icon[data-state="done"]{background:var(--category-active);color:var(--category-active-ink)}
+.qs-icon[data-state="done"]::after{opacity:1}
+.qs-icon[data-state="error"]{background:var(--category-bg);color:var(--ink)}
+.qs-icon[data-state="error"]::after{mask-image:url('/icons/x.svg');opacity:1}
+.qs-icon[data-state="saving"]{background:conic-gradient(var(--ink) 0 25%,var(--category-bg) 0);animation:qs-spin 800ms linear infinite}
+.qs-icon[data-state="saving"]::before{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--canvas)}
+@keyframes qs-spin{to{transform:rotate(1turn)}}
+.qs-text{min-width:0;flex:1}
+.qs-status{margin:0;font-size:14px;font-weight:550;letter-spacing:-.1px}
+.qs-title{margin:2px 0 0;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qs-title:empty{display:none}
+.qs-categories{margin-top:14px}
+.qs-categories[hidden]{display:none}
+.qs-label{margin:0 0 8px;color:var(--muted);font-size:12px;font-weight:500}
+.qs-chips{display:flex;flex-wrap:wrap;gap:6px}
+.qs-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:30px;padding:0 12px;border-radius:999px;background:var(--category-bg);color:var(--category-ink);font-size:13px;font-weight:500;transition:background-color 120ms ease,color 120ms ease}
+.qs-chip-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qs-chip[aria-pressed="true"]{background:var(--category-active);color:var(--category-active-ink)}
+.qs-chip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.qs-chip-new{color:var(--muted)}
+.qs-chip-new::before{content:'';width:12px;height:12px;background:currentColor;mask:url('/icons/plus.svg') center/contain no-repeat}
+@media(hover:hover) and (pointer:fine){.qs-chip:hover{background:var(--category-hover)}.qs-chip[aria-pressed="true"]:hover{background:var(--category-active-hover)}}
+.qs-new{display:flex}
+.qs-new input{width:150px;height:30px;padding:0 12px;border:0;border-radius:999px;background:var(--category-bg);color:var(--ink);font:inherit;font-size:13px;font-weight:500;outline:none}
+.qs-new input::placeholder{color:var(--muted);opacity:1}
+.qs-note{margin:10px 0 0;color:var(--muted);font-size:12px}
+.qs-note:empty{display:none}
+.qs-note a{text-decoration:underline;text-underline-offset:2px;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.qs-icon[data-state="saving"]{animation-duration:2.4s}.qs-icon::after,.qs-chip{transition:none}}

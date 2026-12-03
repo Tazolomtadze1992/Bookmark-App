@@ -3,6 +3,7 @@ export function stateFromRows(rows){
  const state={captures:[],motion:{},x_images:{},x_metadata:{},bookmarks:null},seen=new Set();
  for(const row of rows){
   const item={...row.record,id:row.id};
+  if(item.kind==='website'&&typeof row.metadata?.website_category==='string')item.website_category=row.metadata.website_category;else delete item.website_category;
   if(seen.has(item.id)||!/^https?:\/\//i.test(item.url)||!['website','x_post'].includes(item.kind))continue;
   seen.add(item.id);
   state.captures.push(item);const pid=item.post_id;

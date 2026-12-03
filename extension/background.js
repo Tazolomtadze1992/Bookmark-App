@@ -27,14 +27,15 @@ async function flushQueue() {
   const outbox = state.outbox || {};
   let delivered = 0;
   let error = null;
+  const results = {};
   for (const [key, item] of Object.entries(outbox)) {
-    try { await api("/api/captures", item); }
+    try { results[key] = await api("/api/captures", item); }
     catch (failure) { error = String(failure.message || failure).slice(0, 300); break; }
     delete outbox[key];
     await chrome.storage.local.set({outbox});
     delivered++;
   }
-  return {delivered, remaining: Object.keys(outbox).length, error};
+  return {delivered, remaining: Object.keys(outbox).length, error, results};
 }
 
 // Serialized into the current page by Chrome. Do not reference outer variables.
@@ -109,7 +110,7 @@ async function preparePreview(dataURL, metadata) {
 async function saveTab(tab) {
   const start = performance.now();
   if (!tab?.id || !/^https?:\/\//.test(tab.url || "")) throw new Error("Open an ordinary website or an individual X post first.");
-  if (new URL(tab.url).origin === CAPTURE_CONFIG.base) { await flushQueue(); await chrome.tabs.create({url: CAPTURE_CONFIG.base}); return; }
+  if (new URL(tab.url).origin === CAPTURE_CONFIG.base) { await flushQueue(); await chrome.tabs.create({url: CAPTURE_CONFIG.base}); return {library: true}; }
   const source = new URL(tab.url);
   if (/^(?:www\.|mobile\.)?(?:x|twitter)\.com$/.test(source.hostname) && !/\/(?:[^/]+\/status|i\/status)\/\d+/.test(source.pathname)) {
     throw new Error("Open the individual X post before saving. Feed capture is not in this test.");
@@ -152,6 +153,9 @@ async function saveTab(tab) {
   const result = await flushQueue();
   await chrome.action.setBadgeText({text: result.remaining ? "Q" : item.preview_data_url ? "✓" : "!"});
   await chrome.action.setTitle({title: result.remaining ? `Saved in local retry queue. Delivery failed: ${result.error || "Cloud unavailable"} Right-click this icon → Retry pending saves after resolving it.` : item.preview_data_url ? "Saved with a preview. Playback and usefulness still need checking." : "Source saved, but preview is incomplete. Open your library for details."});
+  // The popup files the saved website in a category using this id.
+  const saved = result.results[queueKey];
+  return {queued: !saved, error: saved ? null : result.error, id: saved?.id || null, kind: saved ? (saved.post_id ? "x_post" : "website") : null, trashed: !!saved?.trashed, has_preview: !!saved?.has_preview};
 }
 
 chrome.action.onClicked.addListener(tab => enqueue(() => saveTab(tab)));
@@ -173,6 +177,13 @@ chrome.contextMenus.onClicked.addListener(info => {
 // The bridge exists only on the exact private library origin. Tokens can capture
 // references but cannot read the collection, delete cards, or access X credentials.
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+  // Only this extension's own popup may ask for the active tab to be saved.
+  if(message?.type==='popup-save'&&sender.id===chrome.runtime.id&&sender.url===chrome.runtime.getURL('popup.html')&&Number.isInteger(message.tabId)){
+    enqueue(async()=>{
+      try{const tab=await chrome.tabs.get(message.tabId);reply({ok:true,...await saveTab(tab)});}
+      catch(error){reply({ok:false,error:String(error.message||error).slice(0,300)});throw error;}
+    });return true;
+  }
   if(sender.url && new URL(sender.url).origin===CAPTURE_CONFIG.base && message.type==='connect-cloud' && /^[a-f0-9]{64}$/.test(message.token)){
     enqueue(async()=>{await chrome.storage.local.set({cloudToken:message.token});const result=await flushQueue();reply({ok:true,queued:result.remaining});});return true;
   }

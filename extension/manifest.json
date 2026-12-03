@@ -1,12 +1,19 @@
 {
   "manifest_version": 3,
   "name": "Reference Library",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "minimum_chrome_version": "120",
   "description": "Save references and optionally keep X bookmark folders up to date while Chrome is open.",
-  "optional_host_permissions": ["https://x.com/*"],
-  "optional_permissions": ["idle"],
-  "options_ui": {"page":"options.html","open_in_tab":true},
+  "optional_host_permissions": [
+    "https://x.com/*"
+  ],
+  "optional_permissions": [
+    "idle"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
   "permissions": [
     "activeTab",
     "scripting",
@@ -15,13 +22,15 @@
     "alarms"
   ],
   "host_permissions": [
-    "https://tquryxcyrvgwchbxyrmk.supabase.co/*"
+    "https://tquryxcyrvgwchbxyrmk.supabase.co/*",
+    "https://bookmark-app-nu-seven.vercel.app/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Save this page to your private library"
+    "default_title": "Save this page to your library",
+    "default_popup": "popup.html"
   },
   "commands": {
     "_execute_action": {
@@ -29,11 +38,11 @@
         "default": "Ctrl+Shift+Y",
         "mac": "Command+Shift+Y"
       },
-      "description": "Save the current page"
+      "description": "Save the current page and choose a category"
     }
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://tquryxcyrvgwchbxyrmk.supabase.co data:"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://tquryxcyrvgwchbxyrmk.supabase.co data:; frame-src https://bookmark-app-nu-seven.vercel.app"
   },
   "content_scripts": [
     {

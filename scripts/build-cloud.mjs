@@ -9,7 +9,7 @@ if(!key.startsWith('sb_publishable_')) throw new Error('Use a publishable key, n
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist',{recursive:true});
 await buildNavigation();
-for(const name of ['app.js','search.js','style.css','theme.js','theme-motion.js','brand-wave.js','folders.js','detail-motion.js','navigation-motion.js','collection-scroll.js','grid-cache.js','sync-status.js','collection-menu.js','loading.js','loading-transition.js','load-queue.js','asset-readiness.js','skullet.js']) await copyFile(`web/${name}`,`dist/${name}`);
+for(const name of ['app.js','search.js','style.css','theme.js','theme-motion.js','brand-wave.js','folders.js','categories.js','card-menu.js','detail-motion.js','navigation-motion.js','collection-scroll.js','grid-cache.js','sync-status.js','collection-menu.js','loading.js','loading-transition.js','load-queue.js','asset-readiness.js','skullet.js']) await copyFile(`web/${name}`,`dist/${name}`);
 await cp('web/icons','dist/icons',{recursive:true});
 await cp('web/fonts','dist/fonts',{recursive:true});
 let html=await readFile('web/index.html','utf8');
@@ -18,5 +18,11 @@ html=html.replace('<main>','<main hidden>');
 const policy="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' "+url+"; img-src 'self' blob: data: https://pbs.twimg.com; media-src https://video.twimg.com; object-src 'none'; base-uri 'none'; form-action 'self'";
 html=html.replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">');
 await writeFile('dist/index.html',html);
+// The extension popup frames this page; vercel.json limits which extension may.
+await copyFile('web/quick-save.css','dist/quick-save.css');
+let quick=await readFile('web/quick-save.html','utf8');
+quick=quick.replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="'+policy.replace("img-src 'self' blob: data: https://pbs.twimg.com; media-src https://video.twimg.com; ","img-src 'self' data:; ")+'">');
+await writeFile('dist/quick-save.html',quick);
+await build({entryPoints:['cloud/quick-save.js'],bundle:true,format:'esm',outfile:'dist/quick-save.js',minify:true,define:{SUPABASE_URL:JSON.stringify(url),SUPABASE_KEY:JSON.stringify(key)}});
 await build({entryPoints:['cloud/client.js'],bundle:true,external:['/app.js','/loading.js'],format:'esm',outfile:'dist/cloud.js',minify:true,define:{SUPABASE_URL:JSON.stringify(url),SUPABASE_KEY:JSON.stringify(key)}});
 console.log('Built private cloud library. Local server, pairing keys and capture data are not deployed.');

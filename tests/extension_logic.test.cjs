@@ -57,3 +57,11 @@ test('offline delivery reports its own error and retry preserves the queued item
  assert.match(s.title(),/Delivery failed: offline/);
  const retry=await s.context.flushQueue();assert.equal(retry.error,'offline');assert.equal(retry.remaining,1);
 });
+test('popup save reports the saved id so the website can be filed',async()=>{
+ const s=setup();const result=await s.context.saveTab(s.tab);
+ assert.equal(result.queued,false);assert.equal(result.kind,'website');
+});
+test('popup save reports a queued capture without an id',async()=>{
+ const s=setup({offline:true});const result=await s.context.saveTab(s.tab);
+ assert.equal(result.queued,true);assert.equal(result.id,null);assert.match(result.error,/offline/);
+});
