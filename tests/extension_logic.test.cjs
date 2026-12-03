@@ -7,16 +7,16 @@ const path=require('node:path');
 const {webcrypto}=require('node:crypto');
 const source=fs.readFileSync(path.join(__dirname,'../extension/background.js'),'utf8');
 function setup({offline=false,switchTab=false,partial=false,missingToken=false,rejected=false}={}){
- let state={cloudToken:missingToken?null:"a".repeat(64)};const posts=[],calls=[];let badge='',title='';
+ let state={cloudToken:missingToken?null:"a".repeat(64)};const posts=[],calls=[],listeners=[];let badge='',title='';
  const tab={id:7,windowId:1,url:'https://example.test/reference',title:'Fixture'};
  const chrome={
   storage:{local:{setAccessLevel:async()=>{},get:async k=>structuredClone(state),set:async v=>{state={...state,...structuredClone(v)};calls.push('persist');}}},
   action:{setBadgeText:async x=>{badge=x.text},setTitle:async x=>{title=x.title},onClicked:{addListener:()=>{}}},
   contextMenus:{removeAll:fn=>fn(),create:()=>{},onClicked:{addListener:()=>{}}},
-  runtime:{onInstalled:{addListener:()=>{}},onMessage:{addListener:()=>{}},onStartup:{addListener:()=>{}}},
+  runtime:{id:'ext',getURL:p=>`chrome-extension://ext/${p}`,getManifest:()=>({version:'9.9.9'}),onInstalled:{addListener:()=>{}},onMessage:{addListener:fn=>listeners.push(fn)},onStartup:{addListener:()=>{}}},
   alarms:{create:()=>{},onAlarm:{addListener:()=>{}}},
   scripting:{executeScript:async()=>[{result:{url:tab.url,title:'Fixture',description:'Test only',viewport:{width:100,height:100},warnings:[],skip_preview:partial}}]},
-  tabs:{query:async()=>[{...tab,id:switchTab?99:7}],captureVisibleTab:async()=>{calls.push('screenshot');return 'fixture-image';},create:async()=>{}},
+  tabs:{get:async()=>tab,query:async()=>[{...tab,id:switchTab?99:7}],captureVisibleTab:async()=>{calls.push('screenshot');return 'fixture-image';},create:async()=>{}},
  };
  const context=vm.createContext({chrome,importScripts:()=>{},CAPTURE_CONFIG:{base:'https://library.example.test',endpoint:'https://cloud.example.test/functions/v1/library-service'},URL,crypto:webcrypto,performance,AbortSignal,console:{error:()=>{}},fetch:async(url,options)=>{
    if(offline)throw Error('offline');posts.push(JSON.parse(options.body));return rejected ? {ok:false,status:403,json:async()=>({error:'Capture request not authorised.'})} : {ok:true,json:async()=>({ok:true})};
@@ -24,7 +24,7 @@ function setup({offline=false,switchTab=false,partial=false,missingToken=false,r
  vm.runInContext(source,context);
  // Image conversion is covered separately by rendering fixtures, not by this stub.
  vm.runInContext('preparePreview=async()=>"data:image/jpeg;base64,MOCK_ONLY"',context);
- return {context,tab,posts,calls,state:()=>state,badge:()=>badge,title:()=>title};
+ return {context,listeners,tab,posts,calls,state:()=>state,badge:()=>badge,title:()=>title};
 }
 test('source persisted before screenshot; no mandatory metadata input',async()=>{
  const s=setup();await s.context.saveTab(s.tab);assert.ok(s.calls.indexOf('persist')<s.calls.indexOf('screenshot'));
@@ -64,4 +64,12 @@ test('popup save reports the saved id so the website can be filed',async()=>{
 test('popup save reports a queued capture without an id',async()=>{
  const s=setup({offline:true});const result=await s.context.saveTab(s.tab);
  assert.equal(result.queued,true);assert.equal(result.id,null);assert.match(result.error,/offline/);
+});
+test('only the extension popup can ping and save through the background',async()=>{
+ const s=setup(),popup={id:'ext',url:'chrome-extension://ext/popup.html',tab:{id:3}};
+ const send=(message,sender)=>new Promise(resolve=>{const handled=s.listeners.map(fn=>fn(message,sender,resolve));if(!handled.includes(true))setTimeout(()=>resolve(undefined),20);});
+ assert.equal((await send({type:'popup-ping'},popup))?.version,'9.9.9');
+ const saved=await send({type:'popup-save',tabId:7},popup);assert.equal(saved.ok,true);assert.equal(saved.queued,false);
+ assert.equal(await send({type:'popup-save',tabId:7},{id:'ext',url:'https://library.example.test/'}),undefined);
+ assert.equal(await send({type:'popup-ping'},{id:'other',url:'chrome-extension://other/popup.html'}),undefined);
 });

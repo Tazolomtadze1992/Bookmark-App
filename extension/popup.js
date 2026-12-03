@@ -3,7 +3,8 @@
 const frame=document.querySelector('#frame');
 const fallback=document.querySelector('#fallback');
 const libraryOrigin=CAPTURE_CONFIG.base;
-let ready=false,usingFallback=false,saving=null,outcome=null;
+let ready=false,usingFallback=false,saving=null,outcome=null,signed='',detail='';
+const report=()=>{document.title=['Reference Library',signed,outcome?.type,detail].filter(Boolean).join(' · ');};
 
 function send(message){if(ready&&frame.contentWindow)frame.contentWindow.postMessage(message,libraryOrigin);}
 function sync(){if(saving)send(saving);if(outcome)send(outcome);}
@@ -28,15 +29,28 @@ window.addEventListener('message',e=>{
   if(e.source!==frame.contentWindow||e.origin!==libraryOrigin)return;
   const m=e.data||{};
   // The title is never shown in a popup; it reports the connection state for checks.
-  if(m.type==='qs-ready')document.title=`Reference Library · ${m.signedIn?'signed in':'signed out'}`;
+  if(m.type==='qs-ready'){signed=m.signedIn?'signed in':'signed out';report();}
   if(m.type==='qs-ready'&&!usingFallback){if(!ready){ready=true;fallback.hidden=true;frame.hidden=false;frame.focus();sync();}}
   if(m.type==='qs-height'&&Number.isFinite(m.height))frame.style.height=`${Math.min(560,Math.max(48,m.height))}px`;
   if(m.type==='qs-close')window.close();
 });
 
+async function reloadOnce(){
+  try{const {popupReloadAt=0}=await chrome.storage.local.get('popupReloadAt');if(Date.now()-popupReloadAt<120000)return false;await chrome.storage.local.set({popupReloadAt:Date.now()});return true;}
+  catch{return false;}
+}
 async function start(){
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   if(!tab){outcome={type:'qs-failed',message:'No active tab.'};showFallback();return;}
+  // Chrome can keep running an older background worker after the extension's files
+  // change. That worker never answers the popup, so reload the extension once.
+  const ping=await chrome.runtime.sendMessage({type:'popup-ping'}).catch(()=>undefined);
+  if(!ping?.version&&await reloadOnce()){
+    fallback.hidden=false;document.querySelector('#open-library').hidden=true;
+    document.querySelector('#fallback-status').textContent='Updating the extension';
+    document.querySelector('#fallback-note').textContent='Click it again to save this page.';
+    setTimeout(()=>chrome.runtime.reload(),1600);return;
+  }
   frame.src=`${libraryOrigin}/quick-save.html`;showInterim();
   // The page loads its module after the document, so greet it until it answers.
   const hello=setInterval(()=>{if(ready||usingFallback){clearInterval(hello);return;}frame.contentWindow?.postMessage({type:'qs-hello'},libraryOrigin);},150);
@@ -45,7 +59,8 @@ async function start(){
   const result=await chrome.runtime.sendMessage({type:'popup-save',tabId:tab.id}).catch(error=>({ok:false,error:error.message}));
   if(result?.library){window.close();return;}
   outcome=result?.ok&&result.id?{type:'qs-saved',id:result.id,kind:result.kind,trashed:result.trashed}
-    :{type:'qs-failed',queued:!!result?.queued,message:result?.error||'Could not save this page.'};
+    :{type:'qs-failed',queued:!!result?.queued,message:result?.error||(result===undefined?'The extension did not answer. Try again in a moment.':'Could not save this page.')};
+  detail=result===undefined?`no reply (worker ${ping?.version||'silent'})`:JSON.stringify(result).slice(0,200);report();
   sync();renderFallback();if(!usingFallback&&!ready)renderFallbackStatus();
 }
 start();

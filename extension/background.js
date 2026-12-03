@@ -178,7 +178,9 @@ chrome.contextMenus.onClicked.addListener(info => {
 // references but cannot read the collection, delete cards, or access X credentials.
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   // Only this extension's own popup may ask for the active tab to be saved.
-  if(message?.type==='popup-save'&&sender.id===chrome.runtime.id&&sender.url===chrome.runtime.getURL('popup.html')&&Number.isInteger(message.tabId)){
+  const fromPopup=sender.id===chrome.runtime.id&&String(sender.url||'').startsWith(chrome.runtime.getURL('popup.html'));
+  if(message?.type==='popup-ping'&&fromPopup){reply({version:chrome.runtime.getManifest().version});return;}
+  if(message?.type==='popup-save'&&fromPopup&&Number.isInteger(message.tabId)){
     enqueue(async()=>{
       try{const tab=await chrome.tabs.get(message.tabId);reply({ok:true,...await saveTab(tab)});}
       catch(error){reply({ok:false,error:String(error.message||error).slice(0,300)});throw error;}
