@@ -1,9 +1,20 @@
 importScripts('folder-scanner.js');
 const X_ACCESS={origins:['https://x.com/*']};
 const IDLE_ACCESS={permissions:['idle']};
+const FOLDER_POLL='folders-periodic';
+const FOLDER_INTERVAL_MS=15*60_000;
 let folderRun=null;
 let idleListener=false;
 function listenForIdle(){if(!idleListener&&chrome.idle?.onStateChanged){chrome.idle.onStateChanged.addListener(state=>{if(state==='idle')requestFolderRun();});idleListener=true;}}
+async function ensureFolderAlarm(){
+ const alarm=await chrome.alarms.get(FOLDER_POLL);
+ if(alarm?.periodInMinutes!==1)await chrome.alarms.create(FOLDER_POLL,{periodInMinutes:1});
+}
+function waitForFolderCheck(message){
+ const error=new Error(message);
+ error.waiting=true;
+ return error;
+}
 async function folderCloud(action,body={}){
  const {folderToken}=await chrome.storage.local.get('folderToken');
  if(!folderToken)throw Error('Connect automatic folders from your library.');
@@ -23,15 +34,33 @@ async function closeFolderTab(tabId){
 }
 async function automaticFolders(){
  const settings=await chrome.storage.local.get(['folderAutoEnabled','folderAccount','folderToken','folderScanLock','folderLastAttempt','folderLastSuccess','folderDirtyAt']);
- if(!settings.folderAutoEnabled||!settings.folderToken||!await chrome.permissions.contains(X_ACCESS))return;
- if(!await chrome.permissions.contains(IDLE_ACCESS))return;
- const previousWindow=await chrome.windows.getLastFocused();
- if(await chrome.idle.queryState(60)!=='idle'||!previousWindow.focused||previousWindow.state==='minimized'){
-  await chrome.storage.local.set({folderWaiting:true});return;
+ if(!settings.folderAutoEnabled||!settings.folderToken)return;
+ if(!await chrome.permissions.contains(X_ACCESS)){
+  await chrome.storage.local.set({folderSyncError:'Allow access to X to resume automatic folder checks.'});
+  return;
  }
- if(!settings.folderDirtyAt&&Date.now()-(settings.folderLastSuccess||0)<15*60000)return;
+ if(!await chrome.permissions.contains(IDLE_ACCESS))return;
+ if(!settings.folderDirtyAt&&Date.now()-(settings.folderLastSuccess||0)<FOLDER_INTERVAL_MS){
+  await chrome.storage.local.set({folderWaiting:false});
+  return;
+ }
  if(settings.folderScanLock&&Date.now()-settings.folderScanLock.started<300000)return;
  if(Date.now()-(settings.folderLastAttempt||0)<45000)return;
+ const retryAlarm=await chrome.alarms.get('folders-retry');
+ if(retryAlarm?.scheduledTime>Date.now())return;
+ const idleState=await chrome.idle.queryState(60);
+ if(idleState!=='idle'){
+  const folderWaiting=idleState==='locked'
+   ? 'Waiting for the computer to unlock.'
+   : 'Waiting for one minute without keyboard or mouse input.';
+  await chrome.storage.local.set({folderWaiting});
+  return;
+ }
+ const previousWindow=await chrome.windows.getLastFocused();
+ if(!previousWindow.focused||previousWindow.state==='minimized'){
+  await chrome.storage.local.set({folderWaiting:'Waiting for a Chrome window to be in front.'});
+  return;
+ }
  await closeFolderTab(settings.folderScanLock?.tabId);
  const started=Date.now();let tab;
  try{
@@ -45,9 +74,9 @@ async function automaticFolders(){
    const current=await chrome.tabs.get(tab.id),s=await chrome.storage.local.get(['folderAutoEnabled','folderScanLock']);
    if(!s.folderAutoEnabled)throw Error('Automatic folders turned off.');
    const window=await chrome.windows.get(current.windowId);
-   if(!window.focused||s.folderScanLock?.taken||await chrome.idle.queryState(60)!=='idle'){
-    const e=Error('Waiting until Chrome is visible and you have stepped away.');e.waiting=true;throw e;
-   }
+   if(s.folderScanLock?.taken)throw waitForFolderCheck('You took over the X window. The check will retry when Chrome is idle.');
+   if(!window.focused)throw waitForFolderCheck('The X check window lost focus. The check will retry when Chrome is in front.');
+   if(await chrome.idle.queryState(60)!=='idle')throw waitForFolderCheck('The check paused after input resumed. It will retry when Chrome is idle.');
    if(!(current.pendingUrl||current.url)?.startsWith('https://x.com/'))throw Error('X sign-in is needed. Open X in Chrome, then the check will retry.');
    if(Date.now()-started>240000)throw Error('Folder check took too long. It will retry.');
   };
@@ -65,10 +94,10 @@ async function automaticFolders(){
   chrome.tabs.query({url:CAPTURE_CONFIG.base+'/*'}).then(pages=>{for(const page of pages)chrome.tabs.sendMessage(page.id,{type:'folders-updated'}).catch(()=>{});}).catch(()=>{});
  }catch(e){
   const message=String(e.message||'Folder check interrupted.').slice(0,300);
-  await chrome.storage.local.set({folderSyncError:e.waiting?'':message,folderWaiting:!!e.waiting});
+  await chrome.storage.local.set({folderSyncError:e.waiting?'':message,folderWaiting:e.waiting?message:false});
   if(!e.waiting)await folderCloud('error',{message}).catch(()=>{});
   if(e.status===401)await stopAutomaticFolders(false);
-  else await chrome.alarms.create('folders-retry',{delayInMinutes:2});
+  else if(!e.waiting)await chrome.alarms.create('folders-retry',{delayInMinutes:2});
  }finally{
   // Give a trusted pointer/key hint time to preserve a window the user took.
   await new Promise(resolve=>setTimeout(resolve,300));
@@ -76,7 +105,17 @@ async function automaticFolders(){
   await chrome.storage.local.set({folderRunning:false,folderScanLock:null});
  }
 }
-function requestFolderRun(){if(!folderRun)folderRun=automaticFolders().catch(()=>{}).finally(()=>{folderRun=null;});return folderRun;}
+function requestFolderRun(){
+ if(!folderRun){
+  folderRun=automaticFolders()
+   .catch(error=>chrome.storage.local.set({
+    folderRunning:false,
+    folderSyncError:String(error.message||'Could not start a folder check.').slice(0,300)
+   }).catch(()=>{}))
+   .finally(()=>{folderRun=null;});
+ }
+ return folderRun;
+}
 async function registerFolderHints(){
  await chrome.scripting.unregisterContentScripts({ids:['folder-hints']}).catch(()=>{});
  if(!await chrome.permissions.contains(X_ACCESS))return;
@@ -101,20 +140,25 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  }
  if(app&&message.type==='disconnect-folders'){stopAutomaticFolders().then(()=>reply({ok:true}));return true;}
  if(options&&message.type==='folder-status'){
-  Promise.all([chrome.storage.local.get(['folderToken','folderAccount','folderAutoEnabled','folderRunning','folderSyncError','folderLastSuccess','folderWaiting']),chrome.permissions.contains(IDLE_ACCESS)]).then(([s,idleAccess])=>reply({connected:!!s.folderToken,account:s.folderAccount,enabled:!!s.folderAutoEnabled,idleAccess,running:!!s.folderRunning,waiting:!!s.folderWaiting,error:s.folderSyncError,lastSuccess:s.folderLastSuccess}));return true;
+  Promise.all([chrome.storage.local.get(['folderToken','folderAccount','folderAutoEnabled','folderRunning','folderSyncError','folderLastSuccess','folderWaiting']),chrome.permissions.contains(IDLE_ACCESS)]).then(([s,idleAccess])=>reply({connected:!!s.folderToken,account:s.folderAccount,enabled:!!s.folderAutoEnabled,idleAccess,running:!!s.folderRunning,waiting:s.folderWaiting,error:s.folderSyncError,lastSuccess:s.folderLastSuccess}));return true;
  }
  if(options&&message.type==='folder-enable'){
-  (async()=>{const s=await chrome.storage.local.get('folderToken');if(!s.folderToken||!await chrome.permissions.contains(X_ACCESS)||!await chrome.permissions.contains(IDLE_ACCESS))throw Error('Allow X access and idle checks to enable automatic folders.');await chrome.storage.local.set({folderAutoEnabled:true,folderSyncError:''});listenForIdle();chrome.idle.setDetectionInterval(60);await registerFolderHints();await chrome.alarms.create('folders-periodic',{periodInMinutes:15});reply({ok:true});requestFolderRun();})().catch(e=>reply({ok:false,error:e.message}));return true;
+  (async()=>{const s=await chrome.storage.local.get('folderToken');if(!s.folderToken||!await chrome.permissions.contains(X_ACCESS)||!await chrome.permissions.contains(IDLE_ACCESS))throw Error('Allow X access and idle checks to enable automatic folders.');await chrome.storage.local.set({folderAutoEnabled:true,folderSyncError:''});await ensureFolderAlarm();listenForIdle();chrome.idle.setDetectionInterval(60);await registerFolderHints();reply({ok:true});requestFolderRun();})().catch(e=>reply({ok:false,error:e.message}));return true;
  }
  if(options&&message.type==='folder-disable'){stopAutomaticFolders().then(()=>reply({ok:true}));return true;}
  if(message.type==='folder-dirty'&&sender.url?.startsWith('https://x.com/'))chrome.storage.local.get('folderAutoEnabled').then(async s=>{if(s.folderAutoEnabled){await chrome.storage.local.set({folderDirtyAt:Date.now()});chrome.alarms.create('folders-dirty',{delayInMinutes:1});}});
  if(message.type==='folder-user-input'&&sender.url?.startsWith('https://x.com/'))chrome.storage.local.get('folderScanLock').then(s=>{if(s.folderScanLock?.tabId===sender.tab?.id)chrome.storage.local.set({folderScanLock:{...s.folderScanLock,taken:true}});});
 });
-chrome.alarms.onAlarm.addListener(alarm=>{if(['folders-periodic','folders-dirty','folders-retry'].includes(alarm.name))requestFolderRun();});
+chrome.alarms.onAlarm.addListener(alarm=>{if([FOLDER_POLL,'folders-dirty','folders-retry'].includes(alarm.name))return requestFolderRun();});
 chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name==='retry-cloud')chrome.storage.local.get('folderPendingDisconnect').then(async s=>{if(s.folderPendingDisconnect)try{await folderCloud('disconnect');await chrome.storage.local.set({folderPendingDisconnect:false});}catch(e){if(e.status===401)await chrome.storage.local.set({folderPendingDisconnect:false});}});});
-const resumeFolders=()=>{chrome.storage.local.get('folderAutoEnabled').then(async s=>{if(s.folderAutoEnabled){if(!await chrome.permissions.contains(IDLE_ACCESS)){await chrome.runtime.openOptionsPage();return;}listenForIdle();chrome.idle.setDetectionInterval(60);await registerFolderHints();await chrome.alarms.create('folders-periodic',{periodInMinutes:15});requestFolderRun();}}).catch(()=>{});};
+const resumeFolders=()=>{chrome.storage.local.get('folderAutoEnabled').then(async s=>{if(s.folderAutoEnabled){await ensureFolderAlarm();if(!await chrome.permissions.contains(IDLE_ACCESS)){await chrome.runtime.openOptionsPage();return;}listenForIdle();chrome.idle.setDetectionInterval(60);await registerFolderHints();requestFolderRun();}}).catch(()=>{});};
 chrome.runtime.onStartup.addListener(resumeFolders);
 chrome.runtime.onInstalled.addListener(()=>{(async()=>{const {folderScanLock}=await chrome.storage.local.get('folderScanLock');await closeFolderTab(folderScanLock?.tabId);await chrome.storage.local.set({folderScanLock:null,folderLastAttempt:0,folderRunning:false});resumeFolders();})().catch(()=>{});});
 listenForIdle();
+// Chrome can clear alarms across a restart. Restore the polling fallback when
+// the worker wakes, without shifting an existing alarm's next scheduled check.
+chrome.storage.local.get('folderAutoEnabled').then(s=>{
+ if(s.folderAutoEnabled)return ensureFolderAlarm();
+}).catch(()=>{});
 chrome.tabs.onActivated.addListener(info=>{chrome.storage.local.get('folderScanLock').then(s=>{if(s.folderScanLock?.windowId===info.windowId&&s.folderScanLock.tabId!==info.tabId)chrome.storage.local.set({folderScanLock:{...s.folderScanLock,taken:true}});});});
 chrome.permissions.onRemoved.addListener(()=>{Promise.all([chrome.permissions.contains(X_ACCESS),chrome.storage.local.get('folderAutoEnabled')]).then(([ok,s])=>{if(!ok&&s.folderAutoEnabled)stopAutomaticFolders();});});

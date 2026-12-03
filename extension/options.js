@@ -4,7 +4,16 @@ async function update(){
  document.querySelector('#account').textContent=s.account?'Linked X account: @'+s.account:'Connect automatic folders from your library first.';
  enable.disabled=!s.connected;enable.hidden=s.enabled&&s.idleAccess;disable.hidden=!s.enabled;
  enable.textContent=s.enabled&&!s.idleAccess?'Allow idle checks':'Enable automatic sync';
- status.textContent=!s.idleAccess?'Allow idle checks to finish setup.':s.running?'Checking your X folders…':s.error|| (s.waiting?'Ready. The next check starts after a minute without input while Chrome is in front.':s.lastSuccess?'Last updated '+new Date(s.lastSuccess).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):s.enabled?'Automatic checks are enabled.':'Allow access to X to start automatic checks.');
+ const waiting=typeof s.waiting==='string'
+  ? s.waiting
+  : s.waiting?'Waiting for Chrome to be in front and the computer to be idle.':'';
+ const lastUpdated=s.lastSuccess
+  ? 'Last updated '+new Date(s.lastSuccess).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.'
+  : '';
+ const message=!s.idleAccess?'Allow idle checks to finish setup.'
+  : s.running?'Checking your X folders…'
+  : s.error||waiting||(s.enabled?'Automatic checks are enabled.':'Allow access to X to start automatic checks.');
+ status.textContent=[message,lastUpdated].filter(Boolean).join(' ');
 }
 enable.addEventListener('click',async()=>{
  // Chrome requires this permission request directly inside the owner's click.
