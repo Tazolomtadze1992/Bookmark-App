@@ -45,9 +45,11 @@ export function createCardMenu({getState,onAssign,onCreate,onTrash,onError}){
   }
   function place(){
     if(!anchor?.isConnected){close();return;}
-    const r=anchor.getBoundingClientRect(),m=menu.getBoundingClientRect(),gap=6,edge=8;
+    // Layout size, not the on-screen box: the menu is scaled while it animates in.
+    const r=anchor.getBoundingClientRect(),m={width:menu.offsetWidth,height:menu.offsetHeight},gap=6,edge=8;
     let left=Math.min(r.right-m.width,innerWidth-m.width-edge);left=Math.max(edge,left);
-    let top=r.bottom+gap;if(top+m.height>innerHeight-edge&&r.top-gap-m.height>=edge)top=r.top-gap-m.height;
+    let top=r.bottom+gap,side='bottom';if(top+m.height>innerHeight-edge&&r.top-gap-m.height>=edge){top=r.top-gap-m.height;side='top';}
+    menu.dataset.side=side;
     menu.style.left=`${Math.round(left)}px`;menu.style.top=`${Math.round(top)}px`;
   }
   menu.addEventListener('keydown',e=>{

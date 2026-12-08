@@ -453,6 +453,12 @@ html{scrollbar-gutter:stable}
 
 .card-menu{position:fixed;inset:auto;margin:0;min-width:200px;max-width:min(280px,calc(100vw - 16px));max-height:min(420px,calc(100dvh - 16px));overflow:auto;overscroll-behavior:contain;padding:6px;border:1px solid transparent;border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow-border),0 12px 32px -8px oklch(0 0 0 / 0.16);font-size:13px;line-height:1.4}
 .card-menu:popover-open{display:flex;flex-direction:column}
+/* Grows from the button it belongs to; leaves a little faster than it arrives. */
+#card-menu{transform-origin:top right;opacity:0;transform:scale(.96);transition:opacity 120ms ease-out,transform 120ms ease-out,display 120ms allow-discrete,overlay 120ms allow-discrete}
+#card-menu[data-side="top"]{transform-origin:bottom right}
+#card-menu:popover-open{opacity:1;transform:none;transition-duration:180ms;transition-timing-function:cubic-bezier(.23,1,.32,1)}
+@starting-style{#card-menu:popover-open{opacity:0;transform:scale(.96)}}
+@media(prefers-reduced-motion:reduce){#card-menu,#card-menu:popover-open{transform:none}}
 .card-menu-heading{margin:4px 10px 4px;color:var(--muted);font-size:12px;font-weight:500}
 .card-menu [role="group"]{display:flex;flex-direction:column}
 .card-menu-item{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;border-radius:8px;text-align:left;font-weight:500;color:var(--category-ink)}
