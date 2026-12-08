@@ -443,15 +443,13 @@ html{scrollbar-gutter:stable}
 .website-meta{display:flex;align-items:flex-start;gap:4px;min-width:0}
 .website-meta h2{flex:1;min-width:0}
 .card-menu-button{position:relative;isolation:isolate;display:grid;place-items:center;flex:none;width:32px;height:32px;margin:6px -3px 0 0;padding:0;border-radius:50%;color:oklch(0.62 0 0);opacity:0;transform:translateX(-2px) scale(.75);transition:transform 300ms cubic-bezier(0,0,.2,1),opacity 300ms cubic-bezier(0,0,.2,1),color 150ms ease}
-.card-menu-button::before{content:'';position:absolute;inset:4px;border-radius:50%;z-index:-1;background:var(--category-bg);transition:background-color 150ms ease}
 .card-menu-dots{width:14px;height:14px;background:currentColor;mask:url('/icons/dots-three.svg') center/contain no-repeat}
 .website-card:focus-within .card-menu-button,.card-menu-button[aria-expanded="true"]{opacity:1;transform:none}
 @media(hover:hover) and (pointer:fine){.website-card:hover .card-menu-button{opacity:1;transform:none}}
 .card-menu-button[aria-expanded="true"]{color:var(--ink)}
-.card-menu-button[aria-expanded="true"]::before{background:var(--category-hover)}
 .card-menu-button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
-@media(hover:hover) and (pointer:fine){.card-menu-button:hover{color:var(--ink)}.card-menu-button:hover::before{background:var(--category-hover)}}
-@media(hover:none),(pointer:coarse){.card-menu-button{opacity:1;transform:none;width:44px;height:44px;margin:0 -10px 0 0}.card-menu-button::before{inset:10px}}
+@media(hover:hover) and (pointer:fine){.card-menu-button:hover{color:var(--ink)}}
+@media(hover:none),(pointer:coarse){.card-menu-button{opacity:1;transform:none;width:44px;height:44px;margin:0 -10px 0 0}}
 
 .card-menu{position:fixed;inset:auto;margin:0;min-width:200px;max-width:min(280px,calc(100vw - 16px));max-height:min(420px,calc(100dvh - 16px));overflow:auto;overscroll-behavior:contain;padding:6px;border:1px solid transparent;border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow-border),0 12px 32px -8px oklch(0 0 0 / 0.16);font-size:13px;line-height:1.4}
 .card-menu:popover-open{display:flex;flex-direction:column}
@@ -469,7 +467,7 @@ html{scrollbar-gutter:stable}
 .card-menu-new input::placeholder{color:var(--muted);opacity:1}
 @media(pointer:coarse){.card-menu-item{min-height:44px}.card-menu-new input{height:40px;font-size:16px}}
 
-@media(prefers-reduced-motion:reduce){.card-menu-button{transform:none;transition:opacity 100ms ease}.card-menu-button::before{transition:none}}
+@media(prefers-reduced-motion:reduce){.card-menu-button{transform:none;transition:opacity 100ms ease}}
 /* Like search, these fields show focus by appearing with a caret; no extra ring. */
 .card-menu-new input:focus-visible,.qs-new input:focus-visible{outline:none}
 @media(prefers-contrast:more){.card-menu-new input:focus-visible,.qs-new input:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}}
