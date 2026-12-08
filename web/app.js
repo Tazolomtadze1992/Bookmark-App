@@ -256,40 +256,25 @@ const cardMenu=createCardMenu({
  onTrash:async id=>{await api('/api/trash','POST',{id});if(state){state.captures=state.captures.filter(i=>i.id!==id);renderGrid();}refreshAfterWrite();},
  onError:error
 });
-function newCategoryPill(filters){
- const pill=btn('',()=>{
-  const form=el('form',null,'folder-pill-form'),input=el('input',null,'folder-pill-input');
-  input.type='text';input.placeholder='Category name';input.maxLength=40;input.autocomplete='off';input.spellcheck=false;input.setAttribute('aria-label','New category name');
-  form.append(input);pill.replaceWith(form);input.focus();
-  let done=false;const cancel=()=>{if(done)return;done=true;form.replaceWith(pill);pill.focus({preventScroll:true});};
-  form.addEventListener('submit',async e=>{e.preventDefault();const name=input.value.trim();if(!name){cancel();return;}done=true;input.disabled=true;
-   try{const category=await createCategory(name);folderOptionSignature='';selectedCategories=[category.id];renderGrid();filters.querySelector(`[data-folder="${category.id}"]`)?.focus({preventScroll:true});}
-   catch(err){done=false;input.disabled=false;input.focus();error(err);}});
-  input.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancel();}});
-  input.addEventListener('blur',()=>{if(!input.value.trim())cancel();});
- },'header-button folder-pill new-category-pill');
- pill.setAttribute('aria-label','New category');pill.title='New category';
- const plus=el('span',null,'new-category-icon');plus.setAttribute('aria-hidden','true');pill.append(plus);
- return pill;
-}
 function renderCategories(){
  const filters=$('#folder-filters');
  if(!state||$('#collection-slot').dataset.loading==='true'){showFolderLoading();return;}
  const revealFolders=clearFolderLoading();if(revealFolders)folderOptionSignature='';
  const list=categoryOptions(state.website_categories);
- selectedCategories=validCategorySelection(selectedCategories,list);
+ // Unfiled appears only while some website has no category.
+ const ids=new Set(list.map(c=>c.id)),hasUnfiled=list.length>0&&state.captures.some(i=>i.kind==='website'&&!ids.has(i.website_category));
+ selectedCategories=validCategorySelection(selectedCategories,list).filter(id=>id!=='unfiled'||hasUnfiled);
  filters.setAttribute('aria-label','Filter websites by category');$('#folder-help').textContent='Select one or more categories. Shows websites in any selected category. All clears the selection.';
- const signature=JSON.stringify(['website',list]);
+ const signature=JSON.stringify(['website',list,hasUnfiled]);
  if(signature!==folderOptionSignature){
   const focused=document.activeElement?.dataset.folder;
   folderOptionSignature=signature;filters.replaceChildren();
-  const options=[{id:'all',name:'All'},...list,...(list.length?[{id:'unfiled',name:'Unfiled'}]:[])];
+  const options=[{id:'all',name:'All'},...list,...(hasUnfiled?[{id:'unfiled',name:'Unfiled'}]:[])];
   for(const {id,name} of options){
    const pill=btn('',e=>{const next=toggleFolder(selectedCategories,id);if(JSON.stringify(next)===JSON.stringify(selectedCategories))return;filters.dataset.motion=e.detail>0?'animated':'instant';selectedCategories=next;renderFolders();return navigationMotion.update({animate:e.detail>0});},'header-button folder-pill');
    pill.append(el('span',name,'pill-label'));pill.setAttribute('aria-label',name);
    pill.dataset.folder=id;pill.title=name;filters.append(pill);
   }
-  filters.append(newCategoryPill(filters));
   if(focused){const next=[...filters.children].find(pill=>pill.dataset.folder===focused)||filters.firstElementChild;next?.focus();}
  }
  for(const pill of filters.querySelectorAll('[data-folder]'))pill.setAttribute('aria-pressed',String(pill.dataset.folder==='all'?!selectedCategories.length:selectedCategories.includes(pill.dataset.folder)));

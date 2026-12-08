@@ -475,13 +475,7 @@ html{scrollbar-gutter:stable}
 .card-menu-new input::placeholder{color:var(--muted);opacity:1}
 @media(pointer:coarse){.card-menu-item{min-height:44px}.card-menu-new input{height:40px;font-size:16px}}
 
-.new-category-pill{min-width:40px;padding:0 12px;color:var(--muted)}
-.new-category-icon{display:block;width:14px;height:14px;background:currentColor;mask:url('/icons/plus.svg') center/contain no-repeat}
-.folder-pill-form{display:flex;flex:none;height:40px;align-items:center}
-.folder-pill-input{width:150px;height:32px;padding:0 14px;border:0;border-radius:999px;background:var(--category-bg);color:var(--ink);font:inherit;font-size:13px;font-weight:500;outline:none}
-.folder-pill-input::placeholder{color:var(--muted);opacity:1}
-@media(pointer:coarse){.folder-pill-form{height:44px}.folder-pill-input{height:44px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){.card-menu-button,.card-menu-button::before{transition:none}}
 /* Like search, these fields show focus by appearing with a caret; no extra ring. */
-.folder-pill-input:focus-visible,.card-menu-new input:focus-visible,.qs-new input:focus-visible{outline:none}
-@media(prefers-contrast:more){.folder-pill-input:focus-visible,.card-menu-new input:focus-visible,.qs-new input:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}}
+.card-menu-new input:focus-visible,.qs-new input:focus-visible{outline:none}
+@media(prefers-contrast:more){.card-menu-new input:focus-visible,.qs-new input:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}}
